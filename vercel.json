@@ -1,0 +1,9 @@
+{
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/p/:id", "destination": "/#:id", "permanent": false },
+    { "source": "/p/:id/", "destination": "/#:id", "permanent": false },
+    { "source": "/p/:id.html", "destination": "/#:id", "permanent": false }
+  ]
+}

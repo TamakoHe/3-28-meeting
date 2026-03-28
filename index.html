@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Slides</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: rgba(255, 255, 255, 0.08);
+        --text: rgba(255, 255, 255, 0.92);
+        --muted: rgba(255, 255, 255, 0.6);
+        --btn: rgba(255, 255, 255, 0.14);
+        --btn-hover: rgba(255, 255, 255, 0.2);
+        --accent: #7c5cff;
+      }
+
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: radial-gradient(1200px 800px at 20% 10%, rgba(124, 92, 255, 0.18), transparent 60%),
+          radial-gradient(900px 700px at 85% 30%, rgba(82, 224, 255, 0.12), transparent 55%),
+          var(--bg);
+        color: var(--text);
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans",
+          "Apple Color Emoji", "Segoe UI Emoji";
+      }
+
+      .app {
+        height: 100%;
+        display: grid;
+        grid-template-rows: auto 1fr;
+      }
+
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(0, 0, 0, 0.15);
+        backdrop-filter: blur(10px);
+      }
+
+      .btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: var(--btn);
+        color: var(--text);
+        padding: 8px 12px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      .btn:hover {
+        background: var(--btn-hover);
+      }
+
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .spacer {
+        flex: 1;
+      }
+
+      .hint {
+        color: var(--muted);
+        font-size: 13px;
+        user-select: none;
+      }
+
+      .stage {
+        display: grid;
+        place-items: center;
+        padding: 18px;
+      }
+
+      .frame-wrap {
+        width: min(1200px, 100%);
+        aspect-ratio: 16 / 9;
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.04);
+      }
+
+      iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #ffffff;
+      }
+
+      .dots {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.28);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        cursor: pointer;
+      }
+
+      .dot[data-active="true"] {
+        background: var(--accent);
+        border-color: rgba(255, 255, 255, 0.35);
+      }
+
+      @media (max-width: 640px) {
+        .hint {
+          display: none;
+        }
+      }
+
+      .overlay {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: 0;
+        display: none;
+        z-index: 9999;
+      }
+
+      .overlay[data-open="true"] {
+        display: block;
+      }
+
+      .overlay__backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.55);
+      }
+
+      .overlay__panel {
+        position: absolute;
+        inset: 0;
+        background: rgba(255, 255, 255, 0.96);
+        display: grid;
+        grid-template-rows: auto 1fr;
+      }
+
+      .overlay__bar {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 10px 12px;
+        border-bottom: 1px solid rgba(11, 16, 32, 0.12);
+        background: rgba(255, 255, 255, 0.7);
+        backdrop-filter: blur(10px);
+      }
+
+      .overlay__close {
+        appearance: none;
+        border: 1px solid rgba(11, 16, 32, 0.16);
+        background: rgba(124, 92, 255, 0.08);
+        color: rgba(11, 16, 32, 0.86);
+        padding: 8px 12px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 700;
+      }
+
+      .overlay__close:hover {
+        background: rgba(124, 92, 255, 0.12);
+      }
+
+      .overlay__frame {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="bar">
+        <button class="btn" id="prev">上一页</button>
+        <button class="btn" id="next">下一页</button>
+        <div class="dots" id="dots"></div>
+        <div class="spacer"></div>
+        <div class="hint" id="info"></div>
+      </div>
+
+      <div class="stage">
+        <div class="frame-wrap">
+          <iframe id="slide" title="slide"></iframe>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlay" data-open="false">
+      <div class="overlay__backdrop" data-action="close"></div>
+      <div class="overlay__panel">
+        <div class="overlay__bar">
+          <button class="overlay__close" type="button" data-action="close">关闭</button>
+        </div>
+        <iframe class="overlay__frame" id="overlayFrame" title="overlay"></iframe>
+      </div>
+    </div>
+
+    <script>
+      const slides = ["pages/01.html", "pages/02.html", "pages/03.html", "pages/04.html"];
+      const iframe = document.getElementById("slide");
+      const info = document.getElementById("info");
+      const prevBtn = document.getElementById("prev");
+      const nextBtn = document.getElementById("next");
+      const dotsEl = document.getElementById("dots");
+      const barEl = document.querySelector(".bar");
+      const overlay = document.getElementById("overlay");
+      const overlayFrame = document.getElementById("overlayFrame");
+
+      function clamp(n, min, max) {
+        return Math.min(Math.max(n, min), max);
+      }
+
+      function indexFromHash() {
+        const raw = Number(location.hash.replace("#", ""));
+        if (!Number.isFinite(raw)) return 0;
+        return clamp(raw - 1, 0, slides.length - 1);
+      }
+
+      function renderDots(activeIndex) {
+        dotsEl.innerHTML = "";
+        slides.forEach((_, i) => {
+          const dot = document.createElement("button");
+          dot.className = "dot";
+          dot.type = "button";
+          dot.dataset.active = String(i === activeIndex);
+          dot.addEventListener("click", () => go(i));
+          dotsEl.appendChild(dot);
+        });
+      }
+
+      function setUI(i) {
+        prevBtn.disabled = i <= 0;
+        nextBtn.disabled = i >= slides.length - 1;
+        info.textContent = `${i + 1} / ${slides.length}（← → 切换）`;
+        Array.from(dotsEl.children).forEach((el, idx) => {
+          el.dataset.active = String(idx === i);
+        });
+      }
+
+      function hashForIndex(i) {
+        return `#${i + 1}`;
+      }
+
+      function load(i) {
+        const nextIndex = clamp(i, 0, slides.length - 1);
+        if (iframe.dataset.index === String(nextIndex)) {
+          setUI(nextIndex);
+          return;
+        }
+        iframe.dataset.index = String(nextIndex);
+        iframe.src = slides[nextIndex];
+        setUI(nextIndex);
+      }
+
+      function go(i) {
+        const nextIndex = clamp(i, 0, slides.length - 1);
+        const nextHash = hashForIndex(nextIndex);
+        if (location.hash !== nextHash) location.hash = nextHash;
+        load(nextIndex);
+      }
+
+      prevBtn.addEventListener("click", () => go(indexFromHash() - 1));
+      nextBtn.addEventListener("click", () => go(indexFromHash() + 1));
+
+      window.addEventListener("hashchange", () => load(indexFromHash()));
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowLeft") go(indexFromHash() - 1);
+        if (e.key === "ArrowRight") go(indexFromHash() + 1);
+      });
+
+      renderDots(indexFromHash());
+      if (!location.hash) location.hash = hashForIndex(0);
+      load(indexFromHash());
+
+      function setOverlayTop() {
+        if (!barEl || !overlay) return;
+        const h = Math.ceil(barEl.getBoundingClientRect().height);
+        overlay.style.top = `${h}px`;
+      }
+
+      function openOverlay(url) {
+        if (!overlay || !overlayFrame) return;
+        setOverlayTop();
+        overlay.dataset.open = "true";
+        overlayFrame.src = url;
+      }
+
+      function closeOverlay() {
+        if (!overlay || !overlayFrame) return;
+        overlay.dataset.open = "false";
+        overlayFrame.removeAttribute("src");
+      }
+
+      setOverlayTop();
+      window.addEventListener("resize", () => setOverlayTop());
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && overlay?.dataset.open === "true") closeOverlay();
+      });
+      overlay?.addEventListener("click", (e) => {
+        const t = e.target;
+        if (!(t instanceof HTMLElement)) return;
+        if (t.dataset.action === "close") closeOverlay();
+      });
+
+      window.addEventListener("message", (e) => {
+        if (e.origin !== location.origin) return;
+        const data = e.data;
+        if (!data || typeof data !== "object") return;
+        if (data.type === "openOverlay" && typeof data.url === "string") {
+          openOverlay(data.url);
+        }
+        if (data.type === "closeOverlay") {
+          closeOverlay();
+        }
+      });
+    </script>
+  </body>
+</html>

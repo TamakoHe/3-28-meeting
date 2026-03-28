@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>一步生成模型演进：MeanFlow vs. Drifting Models</title>
+    
+    <!-- Chosen Palette: Warm neutral background (slate-50), with Blue (MeanFlow) and Amber/Orange (Drifting Models) accents to distinguish the two models throughout the SPA. -->
+    
+    <!-- Application Structure Plan: 
+         The SPA uses a thematic dashboard structure with a top navigation bar to switch between four main views:
+         1. 核心哲学 (Overview): Compares the fundamental theories (ODE vs. Energy Fields) using side-by-side cards.
+         2. 训练机制 (Training): Highlights engineering differences, using CSS visual bars to emphasize the massive difference in Batch Size and feature requirements.
+         3. 性能演进 (Performance): Uses Chart.js to visualize the FID score improvements and parameter efficiency.
+         4. SVCT 临床选型 (Medical Application): A dedicated, task-oriented view using interactive accordions to explain why MeanFlow is superior for Sparse-View CT reconstruction.
+         This structure is chosen to prevent cognitive overload, allowing users to consume theoretical concepts, hard data, and practical applications in a logical, user-directed flow. -->
+
+    <!-- Visualization & Content Choices: 
+         - Goal: Compare Core Philosophy -> Method: Side-by-side stylized text cards -> Interaction: Hover effects for focus -> Justification: Text-heavy concepts need clear spatial separation. (HTML/CSS)
+         - Goal: Compare Batch Size -> Method: Horizontal CSS progress bars -> Interaction: Dynamic width loading -> Justification: Visually demonstrates the 32x difference (256 vs 8192) instantly. (HTML/CSS)
+         - Goal: Inform Performance (FID & Params) -> Method: Bar Charts -> Interaction: Tooltips & hover -> Justification: Best for comparing discrete quantitative values across models. (Chart.js)
+         - Goal: Synthesize SVCT Recommendation -> Method: Interactive Accordion/Cards -> Interaction: Click to expand details -> Justification: Allows users to drill down into specific medical constraints (Memory, Hallucination) without cluttering the screen. (Vanilla JS + HTML)
+         - CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. Relies entirely on Tailwind, Canvas, and Unicode symbols. -->
+         
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f8fafc; /* light slate background */
+            color: #1e293b;
+        }
+
+        /* Mandatory Chart Container Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) { 
+            .chart-container { height: 350px; } 
+        }
+
+        /* Custom Scrollbar for a cleaner look */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .tab-content { display: none; animation: fadeIn 0.4s ease-in-out; }
+        .tab-content.active { display: block; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .bar-fill {
+            transition: width 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center">
+
+    <!-- Header & Navigation -->
+    <header class="w-full bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-4 py-6">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-800 text-center tracking-tight">
+                一步生成模型演进 <br class="md:hidden"> 
+                <span class="text-blue-600 text-2xl md:text-3xl">MeanFlow</span> 
+                <span class="text-slate-400 font-light mx-2">vs.</span> 
+                <span class="text-amber-600 text-2xl md:text-3xl">Drifting Models</span>
+            </h1>
+            <p class="text-center text-slate-500 mt-2 text-sm md:text-base">探索何恺明团队在 1-NFE (一次前向传播) 高质量生成领域的两次范式革命</p>
+            
+            <nav class="mt-8 flex justify-center flex-wrap gap-2">
+                <button onclick="switchTab('overview')" id="btn-overview" class="tab-btn px-4 py-2 rounded-full bg-slate-800 text-white font-medium text-sm transition-colors hover:bg-slate-700">💡 核心哲学</button>
+                <button onclick="switchTab('training')" id="btn-training" class="tab-btn px-4 py-2 rounded-full bg-slate-200 text-slate-700 font-medium text-sm transition-colors hover:bg-slate-300">⚙️ 训练机制</button>
+                <button onclick="switchTab('performance')" id="btn-performance" class="tab-btn px-4 py-2 rounded-full bg-slate-200 text-slate-700 font-medium text-sm transition-colors hover:bg-slate-300">📊 性能演进</button>
+                <button onclick="switchTab('svct')" id="btn-svct" class="tab-btn px-4 py-2 rounded-full bg-emerald-100 text-emerald-800 font-medium text-sm transition-colors hover:bg-emerald-200 border border-emerald-300">🏥 SVCT 临床选型</button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="w-full max-w-6xl mx-auto px-4 py-8 flex-grow">
+
+        <!-- TAB 1: OVERVIEW -->
+        <section id="overview" class="tab-content active">
+            <div class="mb-8">
+                <h2 class="text-2xl font-semibold text-slate-800 border-b pb-2 mb-4">底层视角的思想飞跃</h2>
+                <p class="text-slate-600 leading-relaxed bg-white p-4 rounded-lg shadow-sm">
+                    本部分揭示了两种模型在基础物理与数学哲学上的本质区别。这两篇论文均旨在解决生成模型“生成速度慢、需多步迭代”的痛点，但 <b>MeanFlow</b> 选择了在传统微积分轨道上寻找捷径，而 <b>Drifting Models</b> 则彻底抛弃了流的概念，转而求助于能量场与对比学习。请对比下方卡片了解核心差异。
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- MeanFlow Card -->
+                <div class="bg-white rounded-xl shadow-md border-t-4 border-blue-500 p-6 hover:shadow-lg transition-shadow">
+                    <div class="text-4xl mb-4 text-center">🌊</div>
+                    <h3 class="text-xl font-bold text-blue-700 text-center mb-2">MeanFlow (平均流)</h3>
+                    <p class="text-sm text-center text-slate-500 mb-6">2025年5月 · 微积分与 ODE 流派</p>
+                    
+                    <ul class="space-y-4">
+                        <li class="flex items-start">
+                            <span class="mr-2">🔹</span>
+                            <div>
+                                <strong class="text-slate-800">核心视角：</strong> 学习时间序列上的 <b>“平均速度 ($u$)”</b>。
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="mr-2">🔹</span>
+                            <div>
+                                <strong class="text-slate-800">生成理解：</strong> 顺着一条物理上规定好的流（Flow），不再碎步挪动，而是直接算出一个平均向量，一步跨越到终点。
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="mr-2">🔹</span>
+                            <div>
+                                <strong class="text-slate-800">数学基石：</strong> 微积分基本定理与 <b>MeanFlow 恒等式</b>。完全依赖数据本身的加噪去噪关系。
+                            </div>
+                        </li>
+                    </ul>
+                    <div class="mt-6 p-3 bg-blue-50 rounded text-sm font-mono text-center overflow-x-auto text-blue-900">
+                        u(z_t, r, t) = v(z_t, t) - (t-r) · d/dt [u(z_t, r, t)]
+                    </div>
+                </div>
+
+                <!-- Drifting Models Card -->
+                <div class="bg-white rounded-xl shadow-md border-t-4 border-amber-500 p-6 hover:shadow-lg transition-shadow">
+                    <div class="text-4xl mb-4 text-center">🧲</div>
+                    <h3 class="text-xl font-bold text-amber-700 text-center mb-2">Drifting Models (漂移模型)</h3>
+                    <p class="text-sm text-center text-slate-500 mb-6">2026年2月 · 能量场与对比学习流派</p>
+                    
+                    <ul class="space-y-4">
+                        <li class="flex items-start">
+                            <span class="mr-2">🔸</span>
+                            <div>
+                                <strong class="text-slate-800">核心视角：</strong> 学习高维语义空间中的 <b>“分布漂移场 ($V$)”</b>。
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="mr-2">🔸</span>
+                            <div>
+                                <strong class="text-slate-800">生成理解：</strong> 彻底抛弃时间 $t$ 和轨迹概念。把生成看作是让伪造样本向真实样本群“靠拢”的力学过程（引力与斥力）。
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="mr-2">🔸</span>
+                            <div>
+                                <strong class="text-slate-800">数学基石：</strong> 核方法 (Kernel Methods)、均值漂移 (Mean-shift)。特殊形态的对比学习。
+                            </div>
+                        </li>
+                    </ul>
+                    <div class="mt-6 p-3 bg-amber-50 rounded text-sm font-mono text-center overflow-x-auto text-amber-900">
+                        f_θ(ε) ← sg(f_θ(ε) + V_{p,q_θ}(f_θ(ε)))
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: TRAINING -->
+        <section id="training" class="tab-content">
+            <div class="mb-8">
+                <h2 class="text-2xl font-semibold text-slate-800 border-b pb-2 mb-4">工程实现与算力需求鸿沟</h2>
+                <p class="text-slate-600 leading-relaxed bg-white p-4 rounded-lg shadow-sm">
+                    底层哲学的不同导致了两者在工程落地上呈现出巨大的差异。本部分旨在通过数据对比，揭示为什么 <b>MeanFlow</b> 极其轻量且稳定，而 <b>Drifting Models</b> 为了精确估计能量场，不得不引入庞大的样本队列和复杂的特征提取器。
+                </p>
+            </div>
+
+            <!-- Batch Size Visualization -->
+            <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
+                <h3 class="text-lg font-bold text-slate-800 mb-4 text-center">Batch Size (批处理大小) 需求对比</h3>
+                <p class="text-sm text-slate-500 mb-6 text-center">Drifting Models 依赖极大的样本池来准确计算期望与相互作用力。</p>
+                
+                <div class="space-y-6">
+                    <div>
+                        <div class="flex justify-between text-sm font-semibold text-blue-700 mb-1">
+                            <span>MeanFlow (常规回归)</span>
+                            <span>256</span>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-4 relative overflow-hidden">
+                            <div class="bg-blue-500 h-4 rounded-full bar-fill" style="width: 0%" data-target="3.125%"></div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <div class="flex justify-between text-sm font-semibold text-amber-700 mb-1">
+                            <span>Drifting Models (力场期望估计)</span>
+                            <span>8192 (有效)</span>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-4 relative overflow-hidden">
+                            <div class="bg-amber-500 h-4 rounded-full bar-fill" style="width: 0%" data-target="100%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Features Comparison Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-slate-50 border rounded-xl p-5">
+                    <h4 class="font-bold text-slate-700 mb-3 border-b pb-2">🎯 梯度获取方式</h4>
+                    <p class="text-sm text-slate-600 mb-2"><strong class="text-blue-600">MeanFlow:</strong> 通过深度学习框架的 <b class="text-slate-800">JVP (雅可比向量积)</b> 高效计算导数项，计算开销仅增加约 16%，极度稳定。</p>
+                    <p class="text-sm text-slate-600"><strong class="text-amber-600">Drifting Models:</strong> 计算当前 Batch 内正样本（真实）和负样本（生成）间的相互吸引力与排斥力，强依赖样本质量。</p>
+                </div>
+                
+                <div class="bg-slate-50 border rounded-xl p-5">
+                    <h4 class="font-bold text-slate-700 mb-3 border-b pb-2">🧠 语义特征提取器依赖</h4>
+                    <p class="text-sm text-slate-600 mb-2"><strong class="text-blue-600">MeanFlow:</strong> <b class="text-slate-800">完全不需要</b>。直接在像素 (Pixel) 或潜在 (Latent) 空间拟合导数，点对点回归。</p>
+                    <p class="text-sm text-slate-600"><strong class="text-amber-600">Drifting Models:</strong> <b class="text-red-500">必须有！</b> 需要预训练的强大模型 (如 MAE, SimCLR) 构建高维语义空间来算 Kernel 距离，否则容易失效。</p>
+                </div>
+            </div>
+            
+            <!-- CFG Alert Box -->
+            <div class="mt-6 bg-emerald-50 border-l-4 border-emerald-500 p-4 rounded-r-lg">
+                <div class="flex items-center mb-2">
+                    <span class="text-xl mr-2">✨</span>
+                    <h4 class="font-bold text-emerald-800">共同亮点：训练时化的无分类器引导 (CFG)</h4>
+                </div>
+                <p class="text-sm text-emerald-700">传统 CFG 推理需跑两次网络。这两大模型均优雅地将 CFG 在<b>训练阶段</b>解决：MeanFlow 拟合混合速度目标，Drifting Models 向负样本池混入无条件真实数据。最终两者在推理时均保持完美的 <b>1-NFE</b>！</p>
+            </div>
+        </section>
+
+        <!-- TAB 3: PERFORMANCE -->
+        <section id="performance" class="tab-content">
+            <div class="mb-8">
+                <h2 class="text-2xl font-semibold text-slate-800 border-b pb-2 mb-4">生成质量与性能演进</h2>
+                <p class="text-slate-600 leading-relaxed bg-white p-4 rounded-lg shadow-sm">
+                    此部分直观展示这两次理论创新对实际生成质量（以 FID 为核心指标）的巨大提升。在 ImageNet 256x256 数据集上，不仅均实现了 1 步从头训练（From Scratch）生成，且大大拉近了与 250 步慢速扩散模型的距离。
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- FID Chart -->
+                <div class="bg-white rounded-xl shadow-sm border p-4">
+                    <h3 class="text-center font-bold text-slate-700 mb-2">ImageNet 256x256 一步生成 FID 分数</h3>
+                    <p class="text-center text-xs text-slate-400 mb-4">(分数越低代表生成图像越逼真)</p>
+                    <div class="chart-container">
+                        <canvas id="fidChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Insight Text -->
+                <div class="flex flex-col justify-center space-y-4">
+                    <div class="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                        <div class="text-2xl mb-2">📉</div>
+                        <h4 class="font-bold text-slate-800">MeanFlow：拉入 3.x 时代</h4>
+                        <p class="text-sm text-slate-600 mt-1">使用 676M 参数的 DiT-XL/2 架构，首次将 1 步生成 FID 降至 <b>3.43</b>。相比当时 SOTA (Shortcut 的 10.60) 取得约 70% 的相对提升。</p>
+                    </div>
+                    
+                    <div class="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                        <div class="text-2xl mb-2">🚀</div>
+                        <h4 class="font-bold text-slate-800">Drifting Models：登峰造极</h4>
+                        <p class="text-sm text-slate-600 mt-1">仅使用 463M 参数的 DiT-L/2，利用高维对比演化机制，将 1 步生成 FID 极致压缩至 <b>1.54</b>，该成绩直接比肩需要迭代 250 步的重型扩散模型。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: SVCT MEDICAL APPLICATION -->
+        <section id="svct" class="tab-content">
+            <div class="mb-8">
+                <h2 class="text-2xl font-semibold text-emerald-800 border-b-2 border-emerald-200 pb-2 mb-4">领域深度应用：稀疏视角 CT (SVCT) 重建选型</h2>
+                <p class="text-slate-600 leading-relaxed bg-white p-4 rounded-lg shadow-sm border border-emerald-100">
+                    针对具有高分辨率、高保真度要求的医学图像逆问题（Inverse Problem）——稀疏视角 CT 重建任务，我们对两种先进的 1-NFE 模型进行了深度适配性分析。<b>核心结论：MeanFlow 具有压倒性优势。</b> 请点击下方条目查看详细医学场景风险评估。
+                </p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-md border overflow-hidden">
+                <!-- Accordion Item 1 -->
+                <div class="border-b">
+                    <button class="w-full px-6 py-4 text-left font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 focus:outline-none flex justify-between items-center transition-colors accordion-btn">
+                        <span>1. 显存与计算资源限制 (致命阻碍)</span>
+                        <span class="text-slate-400 text-xl font-light transform transition-transform accordion-icon">+</span>
+                    </button>
+                    <div class="px-6 py-0 max-h-0 overflow-hidden transition-all duration-300 ease-in-out accordion-content bg-white">
+                        <div class="py-4 space-y-3">
+                            <p class="text-sm"><span class="font-semibold text-red-600">❌ Drifting Models 劣势：</span> 医学 CT 图像（如 512x512 或 3D 体素）占据极大显存。Drifting 为了精确估计漂移场所需的 <b>8192 超大 Batch Size</b> 在目前医疗硬件下根本无法凑齐，直接导致 OOM。</p>
+                            <p class="text-sm"><span class="font-semibold text-emerald-600">✅ MeanFlow 优势：</span> 点对点回归机制，完全支持常规的小 Batch Size（如 8, 16 等），对医疗高分辨率单机训练极其友好。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accordion Item 2 -->
+                <div class="border-b">
+                    <button class="w-full px-6 py-4 text-left font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 focus:outline-none flex justify-between items-center transition-colors accordion-btn">
+                        <span>2. 语义特征提取器的依赖问题</span>
+                        <span class="text-slate-400 text-xl font-light transform transition-transform accordion-icon">+</span>
+                    </button>
+                    <div class="px-6 py-0 max-h-0 overflow-hidden transition-all duration-300 ease-in-out accordion-content bg-white">
+                        <div class="py-4 space-y-3">
+                            <p class="text-sm"><span class="font-semibold text-red-600">❌ Drifting Models 劣势：</span> 强依赖预训练的强大提取器（如 ImageNet 上训练的 MAE）来计算核距离。医学领域目前缺乏通用的强力预训练底座，若直接在像素层算距离，Drifting 会立刻失效。</p>
+                            <p class="text-sm"><span class="font-semibold text-emerald-600">✅ MeanFlow 优势：</span> <b>完全不需要特征提取器</b>。直接在像素空间 (Pixel Space) 拟合，避免了额外模块引入不确定模糊或伪影，极其契合医疗数据的原生性。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accordion Item 3 -->
+                <div class="border-b">
+                    <button class="w-full px-6 py-4 text-left font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 focus:outline-none flex justify-between items-center transition-colors accordion-btn">
+                        <span>3. 医学保真度 vs. 分布匹配“幻觉”</span>
+                        <span class="text-slate-400 text-xl font-light transform transition-transform accordion-icon">+</span>
+                    </button>
+                    <div class="px-6 py-0 max-h-0 overflow-hidden transition-all duration-300 ease-in-out accordion-content bg-white">
+                        <div class="py-4 space-y-3">
+                            <p class="text-sm"><span class="font-semibold text-red-600">❌ Drifting Models 劣势：</span> 核心思想是“分布匹配”。在应对伪影严重的稀疏 CT 时，模型极易产生<b>结构性幻觉 (Hallucination)</b>，为了“迎合整体分布真实感”而“脑补”出病灶或伪造血管，这是临床诊断的灾难。</p>
+                            <p class="text-sm"><span class="font-semibold text-emerald-600">✅ MeanFlow 优势：</span> 本质是学习从先验（如粗重建 FBP 结果）到高精 CT 的<b>确定性物理去噪轨迹 (ODE)</b>。拟合行为更加忠实可控，极大降低了强加不存在病灶的风险。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accordion Item 4 -->
+                <div>
+                    <button class="w-full px-6 py-4 text-left font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 focus:outline-none flex justify-between items-center transition-colors accordion-btn">
+                        <span>4. 物理一致性 (Data Consistency) 的融入</span>
+                        <span class="text-slate-400 text-xl font-light transform transition-transform accordion-icon">+</span>
+                    </button>
+                    <div class="px-6 py-0 max-h-0 overflow-hidden transition-all duration-300 ease-in-out accordion-content bg-white">
+                        <div class="py-4 space-y-3">
+                            <p class="text-sm text-slate-600">CT 重建是强物理约束（Radon 变换）问题。<b>MeanFlow</b> 依托明确的常微分方程框架，能在流的计算或最后输出端无缝衔接传统的正向物理投影约束 (DC层)；而将生成视为高维复杂力场演化的 <b>Drifting Models</b>，极难进行物理公式的优雅介入。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="w-full text-center py-6 text-slate-400 text-sm mt-auto">
+        基于 "Generative Modeling via Drifting" & "Mean Flows for One-step Generative Modeling" 研究报告生成
+    </footer>
+
+    <!-- Application Logic & Interactive Scripts -->
+    <script>
+        // State Management
+        let isChartInitialized = false;
+
+        // Functional Navigation (Tab Switching)
+        function switchTab(tabId) {
+            // Update buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-slate-800', 'text-white');
+                btn.classList.add('bg-slate-200', 'text-slate-700');
+            });
+            
+            // Special handling for the SVCT button if selected
+            const svctBtn = document.getElementById('btn-svct');
+            svctBtn.classList.remove('bg-emerald-600', 'text-white');
+            svctBtn.classList.add('bg-emerald-100', 'text-emerald-800');
+
+            const activeBtn = document.getElementById(`btn-${tabId}`);
+            if (tabId === 'svct') {
+                activeBtn.classList.remove('bg-emerald-100', 'text-emerald-800');
+                activeBtn.classList.add('bg-emerald-600', 'text-white');
+            } else {
+                activeBtn.classList.remove('bg-slate-200', 'text-slate-700');
+                activeBtn.classList.add('bg-slate-800', 'text-white');
+            }
+
+            // Update content panels
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(tabId).classList.add('active');
+
+            // Initialize interactions specific to tabs
+            if (tabId === 'training') {
+                animateBars();
+            } else if (tabId === 'performance' && !isChartInitialized) {
+                initCharts();
+                isChartInitialized = true;
+            }
+        }
+
+        // Animation for progress bars
+        function animateBars() {
+            setTimeout(() => {
+                document.querySelectorAll('.bar-fill').forEach(bar => {
+                    bar.style.width = bar.getAttribute('data-target');
+                });
+            }, 100);
+        }
+
+        // Accordion Logic for SVCT Section
+        document.querySelectorAll('.accordion-btn').forEach(button => {
+            button.addEventListener('click', () => {
+                const content = button.nextElementSibling;
+                const icon = button.querySelector('.accordion-icon');
+                
+                // Toggle current
+                if (content.style.maxHeight) {
+                    content.style.maxHeight = null;
+                    icon.textContent = '+';
+                    icon.style.transform = 'rotate(0deg)';
+                    button.classList.remove('bg-slate-100');
+                } else {
+                    // Close all others
+                    document.querySelectorAll('.accordion-content').forEach(c => c.style.maxHeight = null);
+                    document.querySelectorAll('.accordion-icon').forEach(i => {
+                        i.textContent = '+';
+                        i.style.transform = 'rotate(0deg)';
+                    });
+                    document.querySelectorAll('.accordion-btn').forEach(b => b.classList.remove('bg-slate-100'));
+                    
+                    // Open current
+                    content.style.maxHeight = content.scrollHeight + "px";
+                    icon.textContent = '−';
+                    icon.style.transform = 'rotate(180deg)';
+                    button.classList.add('bg-slate-100');
+                }
+            });
+        });
+
+        // Chart.js Initialization
+        function initCharts() {
+            const ctxFid = document.getElementById('fidChart').getContext('2d');
+            
+            // Core data from report
+            const chartData = {
+                labels: ['Prior SOTA (Shortcut)', 'MeanFlow', 'Drifting Models'],
+                datasets: [{
+                    label: 'FID 分数 (越低越好)',
+                    data: [10.60, 3.43, 1.54],
+                    backgroundColor: [
+                        '#cbd5e1', // Slate
+                        '#3b82f6', // Blue
+                        '#f59e0b'  // Amber
+                    ],
+                    borderWidth: 0,
+                    borderRadius: 6,
+                    barPercentage: 0.6
+                }]
+            };
+
+            new Chart(ctxFid, {
+                type: 'bar',
+                data: chartData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // crucial for chart-container constraint
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            padding: 12,
+                            titleFont: { size: 14, family: "sans-serif" },
+                            bodyFont: { size: 14, font: "sans-serif" },
+                            callbacks: {
+                                label: function(context) {
+                                    return `FID: ${context.parsed.y}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9', drawBorder: false },
+                            ticks: { font: { family: "sans-serif" }, color: '#64748b' },
+                            title: { display: true, text: 'FID Score', color: '#94a3b8' }
+                        },
+                        x: {
+                            grid: { display: false, drawBorder: false },
+                            ticks: { 
+                                font: { family: "sans-serif", weight: 'bold' },
+                                color: ['#64748b', '#1d4ed8', '#b45309']
+                            }
+                        }
+                    },
+                    animation: {
+                        duration: 1200,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

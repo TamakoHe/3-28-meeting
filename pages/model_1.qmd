@@ -1,0 +1,57 @@
+```{mermaid}
+graph TD
+    classDef input fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#000;
+    classDef vae fill:#f3e8ff,stroke:#7e22ce,stroke-width:2px,color:#000;
+    classDef dit fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#000;
+    classDef loss fill:#ffebee,stroke:#e53935,stroke-width:2px,color:#000;
+    classDef cg fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#000;
+
+    subgraph sg1 ["1. 物理环境与状态输入 (严格对齐)"]
+        FBP_c["当前层 FBP"]:::input
+        FBP_p["上一层 FBP"]:::input
+        FBP_n["下一层 FBP"]:::input
+        Views["稀疏视角参数 (如: 18)"]:::input
+    end
+
+    subgraph sg2 ["2. 潜空间降维 (Stage 1)"]
+        VAE_E["冻结的 VAE Encoder"]:::vae
+        FBP_c --> VAE_E --> $$Z_c$$
+        FBP_p --> VAE_E --> $$Z_p$$
+        FBP_n --> VAE_E --> $$Z_n$$
+    end
+
+    subgraph sg3 ["3. 1-NFE 潜空间脑补 (DiT)"]
+        Views --> ViewEmb["View Token 视角嵌入"]:::dit
+        Z_c --> DiT["Wavelet / Decoupled DiT<br/>(2.5D 交叉注意力)"]:::dit
+        Z_p --> DiT
+        Z_n --> DiT
+        ViewEmb --> DiT
+        DiT -->|输出残差| Z_res["Z_residual"]:::dit
+        Z_c -->|残差相加| Z_pred["Z_pred (预测高清潜变量)"]:::dit
+    end
+
+    subgraph sg4 ["4. 训练引擎：V3.0 官方对齐版 Drifting Loss"]
+        GT["GT 真实图像"]:::input --> VAE_E2["VAE Encoder"]:::vae --> Z_gt["Z_gt (绝对引力目标)"]:::loss
+        
+        Queue["历史预测队列 Queue<br/>(大小: 16)"]:::loss
+        Z_pred -->|FIFO 更新| Queue
+        
+        Z_pred --> DriftLoss["Conditional Drifting Loss<br/>1. 绝对配配 (MSE)<br/>2. 高维距离归一化<br/>3. 多温度融合激化细节<br/>4. 动态尺度对齐"]:::loss
+        Z_gt --> DriftLoss
+        Queue -->|提供负样本斥力| DriftLoss
+        
+        DriftLoss -. "反向传播" .-> DiT
+        DiT -. "EMA 延迟更新 (Epoch 20+)" .-> EMA["EMA 影子模型<br/>(抹平 Train-Test Gap)"]:::loss
+    end
+
+    subgraph sg5 ["5. 推理闭环与物理校正"]
+        EMA -->|推理时使用| Z_pred_eval["$$Z_{pred}$$ (平滑且鲁棒)"]:::dit
+        Z_pred_eval --> VAE_D["VAE Decoder"]:::vae --> X_pred["$$X_{pred}$$ (粗略像素图)"]:::cg
+        
+        Sinogram["真实投影数据 $$y_{real}$$"]:::input
+        X_pred --> CG["CG Data Consistency<br/>(零空间物理强对齐)"]:::cg
+        Sinogram --> CG
+        CG --> Final["最终高清重建 CT"]:::cg
+    end
+
+```

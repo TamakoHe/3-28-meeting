@@ -1,0 +1,62 @@
+```{mermaid}
+graph TD
+    classDef input fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#000;
+    classDef decouple fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#000;
+    classDef attnLF fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#000;
+    classDef attnHF fill:#f3e5f5,stroke:#8e24aa,stroke-width:2px,color:#000;
+    classDef output fill:#ffebee,stroke:#e53935,stroke-width:2px,color:#000;
+    classDef drop fill:#eeeeee,stroke:#9e9e9e,stroke-width:2px,stroke-dasharray: 5 5,color:#757575;
+
+    subgraph sg_in ["1. 多切片潜空间输入 (来自 VAE)"]
+        direction TB
+        Z_curr["当前层 Z_curr"]:::input
+        Z_prev["上一层 Z_prev"]:::input
+        Z_next["下一层 Z_next"]:::input
+    end
+
+    subgraph sg_lld ["2. 可学习潜空间解耦 (Learned Latent Decoupling)"]
+        direction TB
+        LLD_C["LLD 模块<br/>(提取当前层特征)"]:::decouple
+        LLD_P["LLD 模块<br/>(提取上一层特征)"]:::decouple
+        LLD_N["LLD 模块<br/>(提取下一层特征)"]:::decouple
+
+        Z_curr --> LLD_C
+        Z_prev --> LLD_P
+        Z_next --> LLD_N
+
+        LLD_C --> Struct_C["结构潜变量 Struct_curr<br/>(大体解剖骨架)"]:::attnLF
+        LLD_C --> Detail_C["细节潜变量 Detail_curr<br/>(本层特有高频纹理)"]:::attnHF
+
+        LLD_P --> Struct_P["结构潜变量 Struct_prev<br/>(相邻3D骨架)"]:::attnLF
+        LLD_P -. "强行物理丢弃<br/>(防止细节重影串味)" .-> Drop_P["Drop (阻断)"]:::drop
+
+        LLD_N --> Struct_N["结构潜变量 Struct_next<br/>(相邻3D骨架)"]:::attnLF
+        LLD_N -. "强行物理丢弃<br/>(防止细节重影串味)" .-> Drop_N["Drop (阻断)"]:::drop
+    end
+
+    subgraph sg_attn ["3. 语义解耦注意力机制 (Semantic-Decoupled Attention)"]
+        direction TB
+        CrossAttn["【结构引路】 跨层交叉注意力 (Cross-Attention)<br/>(Query: Struct_curr, K/V: 相邻层 Struct)"]:::attnLF
+        SelfAttn["【细节独享】 本层自注意力 (Self-Attention)<br/>(Q/K/V: 仅限于 Detail_curr)"]:::attnHF
+
+        Struct_C --> CrossAttn
+        Struct_P --> CrossAttn
+        Struct_N --> CrossAttn
+
+        Detail_C --> SelfAttn
+    end
+
+    subgraph sg_out ["4. 潜特征重组与融合 (Latent Recombination)"]
+        direction TB
+        CrossAttn --> Struct_out["增强后的三维结构 Struct'_curr"]:::decouple
+        SelfAttn --> Detail_out["纯净修补的本层细节 Detail'_curr"]:::decouple
+
+        FusionNode["特征通道融合<br/>(如 1x1 Conv / Linear)"]:::decouple
+        
+        Struct_out --> FusionNode
+        Detail_out --> FusionNode
+
+        FusionNode --> FinalOut["经过双流打磨的特征 Z'_curr"]:::output
+    end
+
+```

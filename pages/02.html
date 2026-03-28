@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>02</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans";
+        color: #0b1020;
+        background: #ffffff;
+      }
+
+      .page {
+        height: 100%;
+        display: grid;
+        grid-template-columns: 1.2fr 0.8fr;
+        gap: 40px;
+        padding: 70px 80px 46px;
+        box-sizing: border-box;
+        background: radial-gradient(800px 600px at 85% 15%, rgba(124, 92, 255, 0.18), transparent 60%),
+          radial-gradient(700px 540px at 20% 70%, rgba(82, 224, 255, 0.16), transparent 55%),
+          #ffffff;
+      }
+
+      h2 {
+        margin: 0 0 18px;
+        font-size: 44px;
+        letter-spacing: -0.02em;
+      }
+
+      ul {
+        margin: 0;
+        padding-left: 22px;
+        font-size: 20px;
+        line-height: 1.7;
+        color: rgba(11, 16, 32, 0.78);
+      }
+
+      .card {
+        border-radius: 18px;
+        border: 1px solid rgba(11, 16, 32, 0.12);
+        background: rgba(255, 255, 255, 0.7);
+        padding: 18px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+      }
+
+      .kpi {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .kpi-item {
+        border-radius: 14px;
+        padding: 14px;
+        border: 1px solid rgba(11, 16, 32, 0.1);
+        background: rgba(124, 92, 255, 0.08);
+      }
+
+      .kpi-title {
+        font-size: 13px;
+        color: rgba(11, 16, 32, 0.58);
+      }
+
+      .kpi-value {
+        margin-top: 6px;
+        font-size: 26px;
+        font-weight: 800;
+      }
+
+      .kpi-value--small {
+        font-size: 16px;
+        font-weight: 400;
+        line-height: 1.35;
+      }
+
+      .model-panel {
+        margin-top: 14px;
+        border-radius: 18px;
+        border: 1px solid rgba(11, 16, 32, 0.12);
+        background: rgba(255, 255, 255, 0.7);
+        overflow: hidden;
+      }
+
+      .model-toolbar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 10px 12px;
+        border-bottom: 1px solid rgba(11, 16, 32, 0.1);
+        background: rgba(255, 255, 255, 0.6);
+      }
+
+      .model-btn {
+        appearance: none;
+        border: 1px solid rgba(11, 16, 32, 0.14);
+        background: rgba(124, 92, 255, 0.08);
+        color: rgba(11, 16, 32, 0.86);
+        padding: 6px 10px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 700;
+        font-size: 13px;
+      }
+
+      .model-btn:hover {
+        background: rgba(124, 92, 255, 0.12);
+      }
+
+      .model-hint {
+        margin-left: auto;
+        font-size: 12px;
+        color: rgba(11, 16, 32, 0.6);
+        user-select: none;
+      }
+
+      .model-viewport {
+        height: min(520px, calc(100vh - 250px));
+        background: #ffffff;
+        position: relative;
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+        cursor: grab;
+      }
+
+      .model-viewport:active {
+        cursor: grabbing;
+      }
+
+      .model-frame {
+        border: 0;
+        background: #ffffff;
+        pointer-events: none;
+        display: block;
+      }
+
+      .model-canvas {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform-origin: 0 0;
+      }
+
+      .model-modal {
+        position: fixed;
+        inset: 0;
+        display: none;
+        z-index: 9999;
+      }
+
+      .model-modal[data-open="true"] {
+        display: block;
+      }
+
+      .model-modal__backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.55);
+      }
+
+      .model-modal__panel {
+        position: absolute;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+        border: 0;
+        background: rgba(255, 255, 255, 0.96);
+        overflow: hidden;
+        box-shadow: none;
+        display: grid;
+        grid-template-rows: auto 1fr;
+        backdrop-filter: blur(10px);
+      }
+
+      .model-viewport--modal {
+        height: auto;
+      }
+
+      .footer {
+        position: absolute;
+        bottom: 18px;
+        right: 22px;
+        color: rgba(11, 16, 32, 0.55);
+        font-size: 14px;
+      }
+    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script>
+  window.addEventListener("DOMContentLoaded", () => {
+    renderMathInElement(document.body, {
+      delimiters: [
+        { left: "$$", right: "$$", display: true },
+        { left: "$", right: "$", display: false }
+      ]
+    });
+  });
+</script>
+  </head>
+  <body>
+    <div class="page">
+      <div>
+        <h2>目前的模型结构</h2>
+        <!-- <ul>
+          <li>父页：导航按钮、圆点、键盘控制</li>
+          <li>子页：每页独立 HTML，样式互不影响</li>
+          <li>URL：支持 /#2 切页，也支持 /p/02 直达</li>
+        </ul> -->
+        <div class="model-panel">
+          <div class="model-toolbar">
+            <button class="model-btn" type="button" data-action="fit">适配</button>
+            <button class="model-btn" type="button" data-action="zoomOut">－</button>
+            <button class="model-btn" type="button" data-action="zoomIn">＋</button>
+            <button class="model-btn" type="button" data-action="reset">重置</button>
+            <button class="model-btn" type="button" data-action="openModal">全屏</button>
+            <div class="model-hint">拖拽移动 / 按钮或滚轮缩放</div>
+          </div>
+          <div class="model-viewport" id="modelViewport">
+            <div class="model-canvas" id="modelCanvas">
+              <iframe class="model-frame" id="modelFrame1" src="model_1.html" title="model-1" scrolling="no"></iframe>
+              <iframe class="model-frame" id="modelFrame2" src="model_2.html" title="model-2" scrolling="no"></iframe>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-size: 14px; color: rgba(11, 16, 32, 0.62)">核心信息</div>
+        <div class="kpi">
+          <div class="kpi-item">
+            <div class="kpi-title">生成式模型</div>
+            <div class="kpi-value kpi-value--small">generative modeling via drifting</div>
+          </div>
+          <div class="kpi-item">
+            <div class="kpi-title">模式</div>
+            <div class="kpi-value">一步推理</div>
+          </div>
+        </div>
+        <div style="font-size: 14px; color: rgba(11, 16, 32, 0.62)">
+          训练配置
+          <ul style="font-size: 12pt;">
+            <li>数据集: AAPM (1mm,Full Dose,Soft Kernel (B30))</li>
+            <li>drifting温度选择: [0.02,0.05,0.2]</li>
+            <li>训练时间: 36个epoch</li>
+            <li>负样本权重: $\lambda_{\text{neg}}=0.2$</li>
+            <li>负样本池队列大小: 16</li>
+            <li>学习率: $\eta=0.0001$</li>
+            <li>ema_decay: $\beta=0.9999$</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer">Slide 02</div>
+    </div>
+    <div class="model-modal" id="modelModal" data-open="false">
+      <div class="model-modal__backdrop" data-action="closeModal"></div>
+      <div class="model-modal__panel" role="dialog" aria-modal="true">
+        <div class="model-toolbar" id="modelModalToolbar">
+          <button class="model-btn" type="button" data-action="fit">适配</button>
+          <button class="model-btn" type="button" data-action="zoomOut">－</button>
+          <button class="model-btn" type="button" data-action="zoomIn">＋</button>
+          <button class="model-btn" type="button" data-action="reset">重置</button>
+          <button class="model-btn" type="button" data-action="closeModal">关闭</button>
+          <div class="model-hint">拖拽移动 / 按钮或滚轮缩放 / Esc关闭</div>
+        </div>
+        <div class="model-viewport model-viewport--modal" id="modelModalViewport">
+          <div class="model-canvas" id="modelModalCanvas">
+            <iframe class="model-frame" id="modelModalFrame1" src="" data-src="model_1.html" title="model-full-1" scrolling="no"></iframe>
+            <iframe class="model-frame" id="modelModalFrame2" src="" data-src="model_2.html" title="model-full-2" scrolling="no"></iframe>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        const isViewer = new URLSearchParams(window.location.search).get("viewer") === "1";
+
+        function clamp(n, min, max) {
+          return Math.min(Math.max(n, min), max);
+        }
+
+        function createPanZoom(viewport, canvas, frames, toolbar) {
+          const minScale = 0.05;
+          const maxScale = 16;
+          let baseW = 1400;
+          let baseH = 900;
+          let scale = 1;
+          let tx = 0;
+          let ty = 0;
+          let dragging = false;
+          let lastX = 0;
+          let lastY = 0;
+          const frameSizes = new Map();
+
+          function applyTransform() {
+            canvas.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+          }
+
+          function updateCanvasSizeAndFrames() {
+            const maxSide = 5200;
+            const maxHeight = 10400;
+            let w = 0;
+            let h = 0;
+
+            for (const fr of frames) {
+              const s = frameSizes.get(fr);
+              if (!s) return false;
+              w = Math.max(w, s.w);
+              h += s.h;
+            }
+
+            baseW = Math.min(Math.max(w, 200), maxSide);
+            baseH = Math.min(Math.max(h, 200), maxHeight);
+            canvas.style.width = `${baseW}px`;
+            canvas.style.height = `${baseH}px`;
+
+            for (const fr of frames) {
+              const s = frameSizes.get(fr);
+              if (!s) continue;
+              fr.style.width = `${baseW}px`;
+              fr.style.height = `${s.h}px`;
+            }
+
+            return true;
+          }
+
+          function fit() {
+            const rect = viewport.getBoundingClientRect();
+            const padding = 16;
+            const s = Math.min((rect.width - padding) / baseW, (rect.height - padding) / baseH);
+            scale = clamp(s, minScale, maxScale);
+            tx = (rect.width - baseW * scale) / 2;
+            ty = (rect.height - baseH * scale) / 2;
+            applyTransform();
+          }
+
+          function reset() {
+            scale = 1;
+            tx = 0;
+            ty = 0;
+            applyTransform();
+          }
+
+          function zoomAt(nextScale, clientX, clientY) {
+            const rect = viewport.getBoundingClientRect();
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+            const ratio = nextScale / scale;
+            tx = x - (x - tx) * ratio;
+            ty = y - (y - ty) * ratio;
+            scale = nextScale;
+            applyTransform();
+          }
+
+          viewport.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0) return;
+            dragging = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            viewport.setPointerCapture(e.pointerId);
+          });
+
+          viewport.addEventListener("pointermove", (e) => {
+            if (!dragging) return;
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            tx += dx;
+            ty += dy;
+            applyTransform();
+          });
+
+          viewport.addEventListener("pointerup", () => {
+            dragging = false;
+          });
+          viewport.addEventListener("pointercancel", () => {
+            dragging = false;
+          });
+
+          viewport.addEventListener(
+            "wheel",
+            (e) => {
+              e.preventDefault();
+              const zoomFactor = Math.exp(-e.deltaY * 0.0014);
+              const nextScale = clamp(scale * zoomFactor, minScale, maxScale);
+              zoomAt(nextScale, e.clientX, e.clientY);
+            },
+            { passive: false }
+          );
+
+          toolbar.addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-action]");
+            if (!btn) return;
+            const action = btn.dataset.action;
+            if (action === "fit") fit();
+            if (action === "reset") reset();
+            if (action === "zoomIn")
+              zoomAt(
+                clamp(scale * 1.15, minScale, maxScale),
+                viewport.getBoundingClientRect().left + viewport.clientWidth / 2,
+                viewport.getBoundingClientRect().top + viewport.clientHeight / 2
+              );
+            if (action === "zoomOut")
+              zoomAt(
+                clamp(scale / 1.15, minScale, maxScale),
+                viewport.getBoundingClientRect().left + viewport.clientWidth / 2,
+                viewport.getBoundingClientRect().top + viewport.clientHeight / 2
+              );
+          });
+
+          for (const fr of frames) {
+            fr.addEventListener("load", () => {
+              try {
+                const doc = fr.contentDocument;
+                if (!doc) return;
+                if (doc.documentElement) doc.documentElement.style.overflow = "hidden";
+                if (doc.body) {
+                  doc.body.style.overflow = "hidden";
+                  doc.body.style.margin = "0";
+                  doc.body.style.padding = "0";
+                }
+                const w = Math.max(doc.body?.scrollWidth || 0, doc.documentElement?.scrollWidth || 0, 200);
+                const h = Math.max(doc.body?.scrollHeight || 0, doc.documentElement?.scrollHeight || 0, 200);
+                frameSizes.set(fr, { w, h });
+              } catch (_) {}
+
+              if (updateCanvasSizeAndFrames()) fit();
+            });
+          }
+
+          window.addEventListener("resize", () => fit());
+
+          canvas.style.width = `${baseW}px`;
+          canvas.style.height = `${baseH}px`;
+          reset();
+
+          return { fit };
+        }
+
+        const viewport = document.getElementById("modelViewport");
+        const canvas = document.getElementById("modelCanvas");
+        const frame1 = document.getElementById("modelFrame1");
+        const frame2 = document.getElementById("modelFrame2");
+        const toolbar = document.querySelector(".model-toolbar");
+        const modal = document.getElementById("modelModal");
+        const modalViewport = document.getElementById("modelModalViewport");
+        const modalCanvas = document.getElementById("modelModalCanvas");
+        const modalFrame1 = document.getElementById("modelModalFrame1");
+        const modalFrame2 = document.getElementById("modelModalFrame2");
+        const modalToolbar = document.getElementById("modelModalToolbar");
+
+        if (
+          !viewport ||
+          !canvas ||
+          !frame1 ||
+          !frame2 ||
+          !toolbar ||
+          !modal ||
+          !modalViewport ||
+          !modalCanvas ||
+          !modalFrame1 ||
+          !modalFrame2 ||
+          !modalToolbar
+        )
+          return;
+
+        const small = createPanZoom(viewport, canvas, [frame1, frame2], toolbar);
+        const big = createPanZoom(modalViewport, modalCanvas, [modalFrame1, modalFrame2], modalToolbar);
+
+        function openModal() {
+          if (!isViewer && window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: "openOverlay", url: "pages/02.html?viewer=1" }, window.location.origin);
+            return;
+          }
+
+          modal.dataset.open = "true";
+          document.body.style.overflow = "hidden";
+          if (!modalFrame1.getAttribute("src")) modalFrame1.setAttribute("src", modalFrame1.dataset.src || "model_1.html");
+          if (!modalFrame2.getAttribute("src")) modalFrame2.setAttribute("src", modalFrame2.dataset.src || "model_2.html");
+          setTimeout(() => big.fit(), 0);
+        }
+
+        function closeModal() {
+          if (isViewer && window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: "closeOverlay" }, window.location.origin);
+            return;
+          }
+
+          modal.dataset.open = "false";
+          document.body.style.overflow = "";
+          setTimeout(() => small.fit(), 0);
+        }
+
+        toolbar.addEventListener("click", (e) => {
+          const btn = e.target.closest("button[data-action]");
+          if (!btn) return;
+          if (btn.dataset.action === "openModal") openModal();
+        });
+
+        modal.addEventListener("click", (e) => {
+          const target = e.target;
+          if (!(target instanceof HTMLElement)) return;
+          if (target.dataset.action === "closeModal") closeModal();
+        });
+
+        window.addEventListener("keydown", (e) => {
+          if (e.key !== "Escape") return;
+          if (modal.dataset.open === "true") closeModal();
+        });
+
+        if (isViewer) {
+          const page = document.querySelector(".page");
+          if (page) page.style.display = "none";
+          const backdrop = modal.querySelector(".model-modal__backdrop");
+          if (backdrop) backdrop.style.display = "none";
+          const closeBtn = modalToolbar.querySelector('button[data-action="closeModal"]');
+          if (closeBtn) closeBtn.style.display = "none";
+          const hint = modalToolbar.querySelector(".model-hint");
+          if (hint) hint.textContent = "拖拽移动 / 按钮或滚轮缩放";
+          openModal();
+        }
+      })();
+    </script>
+  </body>
+</html>

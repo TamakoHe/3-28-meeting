@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>03</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans";
+        color: #0b1020;
+        background: #ffffff;
+      }
+
+      .page {
+        height: 100%;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        padding: 70px 80px 46px;
+        box-sizing: border-box;
+        background: radial-gradient(900px 600px at 15% 15%, rgba(255, 122, 209, 0.18), transparent 58%),
+          radial-gradient(820px 620px at 85% 70%, rgba(124, 92, 255, 0.18), transparent 60%),
+          #ffffff;
+      }
+
+      h2 {
+        margin: 0 0 10px;
+        font-size: 44px;
+        letter-spacing: -0.02em;
+      }
+
+      .subtitle {
+        color: rgba(11, 16, 32, 0.74);
+        font-size: 18px;
+        line-height: 1.6;
+        max-width: 72ch;
+      }
+
+      .cols {
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 16px;
+        align-content: start;
+      }
+
+      .card {
+        border-radius: 18px;
+        border: 1px solid rgba(11, 16, 32, 0.12);
+        background: rgba(255, 255, 255, 0.72);
+        padding: 18px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+      }
+
+      .card-title {
+        font-weight: 900;
+        font-size: 18px;
+        letter-spacing: -0.01em;
+      }
+
+      .muted {
+        color: rgba(11, 16, 32, 0.65);
+        font-size: 14px;
+        line-height: 1.6;
+      }
+
+      .list {
+        margin: 0;
+        padding-left: 22px;
+        color: rgba(11, 16, 32, 0.78);
+        font-size: 16px;
+        line-height: 1.75;
+      }
+
+      .badge-small {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(11, 16, 32, 0.12);
+        background: rgba(124, 92, 255, 0.08);
+        color: rgba(11, 16, 32, 0.8);
+        font-weight: 800;
+        font-size: 13px;
+        width: fit-content;
+      }
+
+      .kpi {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .kpi-item {
+        border-radius: 14px;
+        border: 1px solid rgba(11, 16, 32, 0.1);
+        background: rgba(255, 255, 255, 0.6);
+        padding: 12px;
+      }
+
+      .kpi-title {
+        font-size: 12px;
+        color: rgba(11, 16, 32, 0.58);
+      }
+
+      .kpi-value {
+        margin-top: 6px;
+        font-size: 18px;
+        font-weight: 900;
+      }
+
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: rgba(11, 16, 32, 0.58);
+        font-size: 14px;
+      }
+
+      .badge {
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(11, 16, 32, 0.12);
+        background: rgba(124, 92, 255, 0.08);
+        color: rgba(11, 16, 32, 0.8);
+        font-weight: 700;
+      }
+
+      @media (max-width: 980px) {
+        .cols {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+    <script>
+      window.addEventListener("DOMContentLoaded", () => {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false }
+          ]
+        });
+      });
+    </script>
+  </head>
+  <body>
+    <div class="page">
+      <div>
+        <h2>目前我发现存在的问题</h2>
+        <div class="subtitle">我发现出现了过拟合的问题。主要集中在 VAE 权重适配，以及 Drifting 训练配置与样本规模的对齐。</div>
+      </div>
+
+      <div class="cols">
+        <div class="card">
+          <div class="card-title">VAE 的问题</div>
+          <div class="muted">
+            VAE 本身存在一定的衰减。已经用图片做过验证：至少这部分需要用训练集进行微调，得到我们自己的权重。
+          </div>
+          <div class="badge-small">结论：需要微调 VAE</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Drifting 的问题</div>
+          <div class="muted">对比官方实验配置，可以看到对样本规模与训练时长的要求非常高。</div>
+          <ul class="list">
+            <li>数据集：ImageNet（$256 \times 256$）</li>
+            <li>类别标签数：$N_c=128$</li>
+            <li>每类正样本：$N_{\text{pos}}=128$</li>
+            <li>负样本数：$N_{\text{neg}}=64$</li>
+            <li>有效 batch size：$B=N_c \times N_{\text{reg}}=8192$（规模很大）</li>
+            <li>训练 epoch：需求非常多</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer">
+        <div class="badge">Slide 03</div>
+        <div>Slide 03</div>
+      </div>
+    </div>
+  </body>
+</html>
